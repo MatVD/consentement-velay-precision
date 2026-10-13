@@ -107,7 +107,7 @@ Le menu **Historique des archives** affiche à tous les collaborateurs autorisé
 
 ## Préproduction MatBlock (configuration en préparation)
 
-La préproduction est prévue sur **consentement.matblock.com**, sur un **VPS MatBlock réinstallé proprement**. **FrankenPHP/Caddy** y assurera seul HTTP/HTTPS sur les ports **80/443**, sans Nginx. Caddy ajoutera une authentification Basic à celle de Symfony. Les emails réels et les purges irréversibles sont désactivés. Les instructions et précautions avant effacement se trouvent dans `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` ; **le serveur n'a pas encore été réinstallé et le site n'est pas déployé**.
+La préproduction est prévue sur **consentement.matblock.com**, sur un **VPS MatBlock réinstallé proprement**. **FrankenPHP/Caddy** y assurera seul HTTP/HTTPS sur les ports **80/443**, sans Nginx. Caddy ajoutera une authentification Basic à celle de Symfony. Les fichiers `.env` restent exclus de l'image Docker : Symfony Runtime utilise les variables d'environnement Compose via `APP_RUNTIME_OPTIONS={"disable_dotenv":true}`. Les emails réels et les purges irréversibles sont désactivés. Les instructions et précautions avant effacement se trouvent dans `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` ; **le serveur n'a pas encore été réinstallé et le site n'est pas déployé**.
 
 ## Mise en production (avant de lancer les premiers vrais envois)
 

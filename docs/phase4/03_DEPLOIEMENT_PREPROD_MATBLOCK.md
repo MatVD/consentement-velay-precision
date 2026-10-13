@@ -73,7 +73,7 @@ HTTPS https://consentement.matblock.com
 
 Fichiers :
 - `compose.yaml` : services et volumes persistants, aucun port PostgreSQL ;
-- `compose.preprod.yaml` : projet distinct `velay-consentement-preprod`, accès direct sur 80/443, environnement de sécurité Symfony `prod`, `MAILER_DSN=null://null`, purge inactive ;
+- `compose.preprod.yaml` : projet distinct `velay-consentement-preprod`, accès direct sur 80/443, environnement de sécurité Symfony `prod`, `MAILER_DSN=null://null`, purge inactive ; option Symfony Runtime `APP_RUNTIME_OPTIONS={"disable_dotenv":true}` pour utiliser les variables injectées par Docker Compose **sans fichier `/app/.env`** ;
 - `deploy/caddy/Caddyfile.preprod` : site, HTTPS automatique, **authentification HTTP Basic dans Caddy**, politique `Referrer-Policy: no-referrer`, PHP ;
 - `deploy/preprod.env.example` : liste des variables nécessaires, **ne pas utiliser telle quelle**.
 
@@ -118,6 +118,41 @@ docker compose --env-file /etc/velay-consentement/preprod.env \
 ```
 
 Attention : **ne pas utiliser `down -v`** ensuite, car cela supprimerait les volumes de PostgreSQL, justificatifs et certificats. Le lancement de préproduction ne doit pas activer `VELAY_RETENTION_PURGE_ENABLED=1`.
+
+### Correctif du 13 octobre 2026 — fichier `/app/.env` absent
+
+Lors du premier déploiement, `doctrine:migrations:migrate` a échoué : `Symfony\\Component\\Dotenv\\Exception\\PathException: Unable to read the "/app/.env" environment file`.
+
+Cause : l'image Docker exclut volontairement les fichiers `.env` (protection des secrets), mais Symfony Runtime cherchait toujours `/app/.env`. Le correctif configure `APP_RUNTIME_OPTIONS='{"disable_dotenv":true}'` dans **`compose.preprod.yaml` et `compose.prod.yaml`**. Symfony s'appuie uniquement sur les variables déjà transmises au processus par Compose. **Ne jamais copier le fichier `/etc/velay-consentement/preprod.env` dans l'image ni créer un `.env` contenant les secrets.**
+
+Pour corriger une préproduction **déjà démarrée** :
+
+Depuis le Mac, dans le dossier du projet local :
+
+```bash
+scp compose.preprod.yaml ubuntu@51.75.25.71:~/apps/velay-consentement-preprod/compose.preprod.yaml
+```
+
+Sur le VPS (dans `~/apps/velay-consentement-preprod`) :
+
+```bash
+sudo docker compose --env-file /etc/velay-consentement/preprod.env \\
+  -f compose.yaml -f compose.preprod.yaml config --quiet
+
+# Recrée UNIQUEMENT le conteneur de l'application pour appliquer la variable.
+# Conserve le conteneur PostgreSQL et tous les volumes persistants.
+sudo docker compose --env-file /etc/velay-consentement/preprod.env \\
+  -f compose.yaml -f compose.preprod.yaml up -d --no-deps --no-build app
+
+sudo docker compose --env-file /etc/velay-consentement/preprod.env \\
+  -f compose.yaml -f compose.preprod.yaml exec -T app php bin/console about
+
+sudo docker compose --env-file /etc/velay-consentement/preprod.env \\
+  -f compose.yaml -f compose.preprod.yaml exec -T app \\
+  php bin/console doctrine:migrations:migrate --no-interaction
+```
+
+Vérifier ensuite `php bin/console doctrine:schema:validate` et l'accès HTTPS. Le conteneur `app` peut être marqué *healthy* alors que le bootstrap de Symfony est défaillant : une validation CLI et HTTP est donc nécessaire.
 
 L'interface doit être disponible à `https://consentement.matblock.com` après validation du DNS et émission du certificat. Aucun proxy intermédiaire ni port web `8091` n'est prévu.
 
