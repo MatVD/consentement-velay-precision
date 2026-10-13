@@ -1,90 +1,109 @@
-# Préproduction Velay Consentement sur le VPS MatBlock
+# Déploiement de préproduction — VPS MatBlock réinstallé, FrankenPHP seul
 
-Cible : **https://consentement.matblock.com** (préproduction, données fictives uniquement).
-État : **configuration locale préparée ; installation distante non effectuée**. Test du 13/10/2026 : la résolution A de `agent.matblock.com` renvoie `51.75.25.71`, tandis que `consentement.matblock.com` est encore introuvable depuis le poste de développement.
-Date de décision : 13 octobre 2026.
+Décision du 13 octobre 2026 : **FrankenPHP/Caddy est l'unique serveur HTTP et HTTPS pour la préproduction comme pour la future production**. Aucun Nginx ni reverse proxy frontal.
 
-## 0. Contexte à respecter impérativement
+Cible de préproduction : https://consentement.matblock.com
 
-Le VPS MatBlock existant héberge déjà Nginx, `agent.matblock.com`, ETPOS Assistant (écoute locale :8787), et des services Kudora/Hermes. Le dernier état connu, à revérifier avant chaque intervention, était OVH Ubuntu 24.04, SSH utilisateur `ubuntu` port `50500`, IP `51.75.25.71`, avec nftables et filtrage réseau. **Aucun de ces services ne doit être arrêté, reconfiguré ou supprimé.**
+Production distincte (non concernée ici) : https://consentement.velay-precision.fr
+Statut : **fichiers préparés et validés localement, aucune réinstallation du VPS, aucune mise en ligne**.
 
-Le choix antérieur d'un déploiement **sans Docker** sur ce VPS concernait les autres applications. Le projet Symfony actuel est conçu pour Docker et PostgreSQL 18 ; installer Docker sur ce serveur **n'est pas une opération neutre** (interactions potentielles avec nftables et réseaux, stockage, quotas). **Ne pas installer Docker ni passer en natif sans audit du VPS et validation explicite de la méthode.**
+## 0. Autorisation et précautions avant effacement
 
-Un déploiement sur VPS personnel n'autorise **aucune donnée réelle de Velay Précision**. Il faudra aussi valider les éventuelles conditions de sous-traitance et l'exploitation avant toute production sur un hébergement professionnel distinct.
+L'utilisateur a indiqué qu'il était possible de **supprimer tous les services et données** de son VPS personnel. L'option retenue est une **réinstallation complète du système depuis le panneau OVHcloud**, et non des commandes `rm -rf` sur le système en fonctionnement.
 
-## 1. Ce qui a été préparé dans le dépôt
+**Effets de la réinstallation :** disparition de Nginx, `agent.matblock.com`, ETPOS Assistant, Kudora, Hermes, bases de données, conteneurs et volumes éventuels, certificats, fichiers, comptes et configurations locales du serveur. Les données externes ou sauvegardées ne sont pas effacées automatiquement ; vérifier leur périmètre séparément.
 
-| Fichier | Utilité |
-| --- | --- |
-| `compose.preprod.yaml` | Compose isolé du développement et de la production, port de l'app `127.0.0.1:8091:80`, SMTP `null://null`, purge interdite |
-| `deploy/preprod.env.example` | Modèle non secret des paramètres ; **interdit en exploitation tel quel** |
-| `deploy/nginx/consentement.matblock.com.conf.example` | Nouveau virtual host Nginx HTTPS, authentification Basic et reverse proxy local |
-| `deploy/scripts/vps_preflight.sh` | Audit **lecture seule** des services, ressources, listeners et outils présents |
+**Portes à franchir avant de lancer la réinstallation :**
+1. Confirmer la liste des données/services à perdre et, le cas échéant, leur sauvegarde hors du VPS ; une sauvegarde OVH ponctuelle ou un snapshot vérifié peut faciliter le retour arrière, mais ne doit pas être supposé disponible.
+2. Confirmer l'identité du VPS dans OVHcloud, l'IP publique après réinstallation, le droit d'administration et la méthode d'accès de secours (console OVH/KVM).
+3. Confirmer que toutes les applications et tiers dépendant de l'ancien VPS peuvent être définitivement interrompus et que les anciens sous-domaines pourront cesser de répondre.
+4. Conserver les clés SSH du poste de travail, mais supprimer l'ancienne empreinte de `known_hosts` **uniquement après vérification de la nouvelle empreinte du serveur**.
+5. Ne jamais committer de secrets, dump PostgreSQL, PDF client ou mot de passe.
 
-Les volumes `velay-consentement-preprod_*` sont distincts grâce au nom de projet Compose. PostgreSQL n'expose aucun port. `APP_ENV=prod` impose les réglages de sécurité Symfony même pour les données fictives. L'app ne possède pas de canal SMTP sortant.
+**Important :** ChatGPT/Hermes ne disposent pas actuellement d'accès SSH au VPS ni de privilège pour demander une réinstallation OVH. **Aucun effacement distant n'a été exécuté.**
 
-**Interdiction :** ne jamais déployer la préproduction avec `compose.prod.yaml` sur ce VPS (elle publierait les ports 80/443 déjà utilisés par Nginx).
+## 1. Installation neuve et réseau
 
-## 2. Préflight d'accès — étape bloquante
+- Réinstaller, après les vérifications ci-dessus, une image Linux LTS maintenue (par exemple Ubuntu 24.04 LTS) sur le VPS depuis OVHcloud.
+- Se connecter via les paramètres **fournis après réinstallation**. Le port SSH personnalisé **50500** pourrait ne plus être configuré ; commencer avec le port prévu par la nouvelle image, et modifier le port seulement après avoir testé l'accès de secours.
+- Mettre à jour les paquets, sécuriser SSH par clé, restreindre les utilisateurs sudo, configurer le pare-feu et l'horloge.
+- Ouvrir **80/tcp**, **443/tcp** et, éventuellement, **443/udp** (HTTP/3), plus le port SSH choisi et restreint. Bloquer toute exposition publique de PostgreSQL **5432**.
+- Installer Docker Engine et Docker Compose depuis les sources officielles après contrôle du système. Le daemon Docker peut adapter les règles iptables/nftables : **revérifier le pare-feu après installation**, et ne pas exposer le socket Docker.
+- Vérifier RAM/disque et l'absence de listeners préexistants sur 80/443. Le fichier `deploy/scripts/vps_preflight.sh` propose un audit **en lecture seule**.
+- Éviter les services supplémentaires : pas de Nginx, Apache ni Certbot autonome. **Caddy intégré à FrankenPHP gère directement TLS et le renouvellement des certificats**.
 
-Depuis le terminal Mac **hors du pont Hermes limité à la machine locale** :
+Références : https://frankenphp.dev/fr/docs/production/ et https://docs.docker.com/engine/install/ubuntu/
 
-```bash
-ssh -p 50500 ubuntu@51.75.25.71
-```
+## 2. DNS et HTTPS
 
-Vérifier l'identité réelle de l'hôte (clé `known_hosts`, empreinte vérifiée avant toute acceptation) et ne transmettre aucune clé privée dans ChatGPT.
+Créer dans la zone DNS autoritaire de `matblock.com` :
 
-Depuis le répertoire local du projet, il est possible d'exécuter directement l'audit **en lecture seule** à travers la session SSH autorisée, sans copier le projet :
+| Type | Nom | Valeur |
+| --- | --- | --- |
+| A | consentement | Adresse IPv4 publique **vérifiée après la réinstallation** |
 
-```bash
-ssh -p 50500 ubuntu@51.75.25.71 'sh -s' < deploy/scripts/vps_preflight.sh
-```
+Ne pas figer l'ancienne IP `51.75.25.71` sans l'avoir revérifiée. Un enregistrement AAAA ne doit être présent que si IPv6 est réellement configuré et accessible sur le nouveau serveur. Ne pas changer les MX du domaine.
 
-Le script affiche uniquement RAM/disque disponibles, ports en écoute, statut Nginx, ETPOS, Kudora, Docker/Compose et les outils présents. **Ne pas supposer que Docker est déjà installé.** Examiner également nftables et les ports 80/443/50500/8787, sans modifier leurs règles.
-
-Critères de poursuite : CPU/RAM/disque suffisants pour PostgreSQL 18 et FrankenPHP, pas de conflit port 8091, méthode de conteneurisation compatible avec le firewall en place, accès aux sauvegardes/rollback, services existants stables.
-
-Si l'installation de Docker risque de modifier nftables ou l'isolation réseau, **s'arrêter** et choisir d'abord une alternative encadrée (conteneurs rootless ou VPS distinct). Ne pas expérimenter sur Kudora.
-
-## 3. DNS MatBlock (non vérifié et non modifié)
-
-Dans la **zone DNS qui fait autorité pour matblock.com** (historiquement des nameservers nsone/Netlify), ajouter ou vérifier :
-
-```text
-Type : A
-Hôte : consentement
-Valeur : 51.75.25.71   # sous réserve que ce soit toujours l'IP du VPS
-```
-
-Vérifier le résultat depuis une machine externe :
+Contrôles :
 
 ```bash
 dig +short A consentement.matblock.com
 dig +short AAAA consentement.matblock.com
 ```
 
-Ne pas toucher à `agent.matblock.com`, au domaine racine, aux MX ni au DNS de Velay Précision. Supprimer/corriger un AAAA incorrect avant d'activer le certificat, ou configurer IPv6 correctement.
+Le domaine doit pointer vers le bon VPS, et les ports 80/443 doivent être joignables depuis Internet pour que Caddy puisse obtenir automatiquement le certificat HTTPS. Le volume `caddy_data` conserve les certificats ; ne jamais le supprimer lors d'une mise à jour habituelle.
 
-## 4. Publication des fichiers sur le VPS (après audit Docker)
+## 3. Architecture Docker — aucun reverse proxy
 
-Transférer le projet depuis le Mac, vers **un dossier propre** :
-
-```bash
-ssh -p 50500 ubuntu@51.75.25.71 'mkdir -p ~/apps/velay-consentement-preprod'
-rsync -av -e 'ssh -p 50500' \
-  --exclude '.git/' --exclude '.env*' --exclude 'var/' \
-  --exclude 'vendor/' --exclude '.phpunit.cache/' \
-  ./ ubuntu@51.75.25.71:~/apps/velay-consentement-preprod/
+```text
+HTTPS https://consentement.matblock.com
+          |
+     VPS MatBlock neuf
+          |
+  TCP 80 / TCP+UDP 443
+          |
+  FrankenPHP + Caddy (TLS automatique + Basic Auth)
+          |
+  Symfony 7.4 / PHP 8.5
+          |
+  Réseau Docker interne
+          |
+   PostgreSQL 18 (aucun port public)
 ```
 
-Ne pas utiliser `--delete` sans révision des chemins : cela pourrait effacer des fichiers d'exploitation. Les dumps et secrets doivent rester hors du dépôt.
+Fichiers :
+- `compose.yaml` : services et volumes persistants, aucun port PostgreSQL ;
+- `compose.preprod.yaml` : projet distinct `velay-consentement-preprod`, accès direct sur 80/443, environnement de sécurité Symfony `prod`, `MAILER_DSN=null://null`, purge inactive ;
+- `deploy/caddy/Caddyfile.preprod` : site, HTTPS automatique, **authentification HTTP Basic dans Caddy**, politique `Referrer-Policy: no-referrer`, PHP ;
+- `deploy/preprod.env.example` : liste des variables nécessaires, **ne pas utiliser telle quelle**.
 
-Créer **sur le VPS uniquement**, avec permissions 600 et **lisible par le compte d'exploitation autorisé à lancer Compose**, un fichier `/etc/velay-consentement/preprod.env` propre à l'application. Y mettre `APP_SECRET` et `DB_PASSWORD` tirés aléatoirement (32 octets minimum, hexadécimal de préférence), `PREPROD_HTTP_PORT=8091`, et `PREPROD_TRUSTED_PROXIES` réglé à l'adresse exacte de la passerelle réseau Docker observée en test. Ne jamais copier `deploy/preprod.env.example` en production sans remplacer les exemples.
+Pour la production future, `compose.prod.yaml` utilise également 80/443 directement, et `docker/frankenphp/Caddyfile` assure le traitement des requêtes. La prod aura son VPS, ses DNS, ses volumes et ses secrets, **sans mutualisation avec la préproduction**.
 
-## 5. Démarrage conteneurs isolés (après validation de la présence de Docker)
+Ne pas activer de journal d'accès Caddy contenant des chemins complets `/c/<token>` : ces liens représentent des secrets d'accès.
 
-Dans `~/apps/velay-consentement-preprod`, **uniquement sur VPS audité** :
+## 4. Préparer le code sur le VPS
+
+Après initialisation du nouveau VPS, copier seulement les fichiers applicatifs versionnés dans un dossier isolé tel que `/srv/velay-consentement`, sans fichier `.env`, donnée locale, `var/`, `.git` de développement, mot de passe ou archive. Le dépôt Git ne doit jamais devenir un dépôt public contenant des données d'exploitation.
+
+L'image applicative est construite depuis le `Dockerfile` du projet ; son contenu comprend Symfony et les assets EasyAdmin. La version PHP et les dépendances Composer sont actuellement figées par `composer.lock` ; les images Docker devront être verrouillées par digest avant un déploiement de production.
+
+Le compte d'exploitation doit pouvoir lire les fichiers de l'application et les paramètres de lancement, mais les secrets doivent rester lisibles par le seul compte habilité.
+
+## 5. Secrets hors Git et protection de l'environnement de test
+
+Créer un fichier protégé sur le VPS : `/etc/velay-consentement/preprod.env`, permissions `0600`, lisible par le compte d'exploitation autorisé.
+
+Paramètres attendus : `APP_ENV=prod`, `APP_SECRET` (secret aléatoire), `DB_PASSWORD` (mot de passe aléatoire long), `PREPROD_BASIC_AUTH_USER` et `PREPROD_BASIC_AUTH_HASH`.
+
+Pour générer un secret : privilégier un générateur sécurisé local (par exemple `openssl rand -hex 32`) et le stocker hors du dépôt. Pour protéger la préproduction, **Caddy exige un mot de passe haché**, généré avec `caddy hash-password` (saisie interactive ou depuis stdin, sans mot de passe visible dans l'historique du shell).
+
+**Important :** placer le hachage bcrypt entre **apostrophes simples** dans le fichier env pour préserver les signes `$` pendant l'interpolation Docker Compose. Ne jamais utiliser le hachage fictif du modèle.
+
+Un accès Basic Auth **s'ajoute** à l'authentification Symfony (il ne la remplace pas). N'utiliser que des comptes et clients de démonstration, aucune copie de la base réelle.
+
+## 6. Démarrage après contrôle
+
+Depuis le dossier applicatif sur le VPS, avec les fichiers et secrets réellement préparés :
 
 ```bash
 docker compose --env-file /etc/velay-consentement/preprod.env \
@@ -98,51 +117,26 @@ docker compose --env-file /etc/velay-consentement/preprod.env \
   php bin/console doctrine:migrations:migrate --no-interaction
 ```
 
-**Sécurité impérative :** aucune purge sur des données réelles ; aucune commande `down -v`. Test d'application locale via `curl -i -H 'Host: consentement.matblock.com' http://127.0.0.1:8091/login` (statut attendu 200, avant activation de l'auth Basic extérieure). Vérifier `ss -ltn` : le port 8091 ne doit écouter que sur `127.0.0.1`.
+Attention : **ne pas utiliser `down -v`** ensuite, car cela supprimerait les volumes de PostgreSQL, justificatifs et certificats. Le lancement de préproduction ne doit pas activer `VELAY_RETENTION_PURGE_ENABLED=1`.
 
-Avec `PREPROD_TRUSTED_PROXIES`, ne faire confiance qu'à l'adresse IP réelle du proxy vue par FrankenPHP. **Ne jamais mettre `0.0.0.0/0`**. Vérifier ensuite depuis la façade HTTPS la détection du schéma, les cookies Secure et l'IP client (fictif).
+L'interface doit être disponible à `https://consentement.matblock.com` après validation du DNS et émission du certificat. Aucun proxy intermédiaire ni port web `8091` n'est prévu.
 
-Créer au besoin un compte admin **fictif/nominatif de test**, jamais réutilisé en production :
+## 7. Recette minimale avant annonce de disponibilité
 
-```bash
-docker compose --env-file /etc/velay-consentement/preprod.env \
-  -f compose.yaml -f compose.preprod.yaml exec app \
-  php bin/console app:create-admin test-admin@example.invalid
-```
+- [ ] Résolution DNS depuis l'extérieur et certificat Caddy valide.
+- [ ] Redirection HTTP vers HTTPS ; Caddy répond 401 aux visiteurs sans identifiant Basic.
+- [ ] Après Basic Auth, page Symfony de connexion ; cookies Secure, en-têtes et restrictions valides.
+- [ ] Ports publics **80/443 uniquement** pour le web ; PostgreSQL sans exposition 5432.
+- [ ] Aucune copie client réelle ; base ne contenant que des données fictives.
+- [ ] Génération de lien fictif, formulaire Oui/Non, PDF, historique et clôture fonctionnels.
+- [ ] Panneau latéral « ... » conforme sur mobile et desktop.
+- [ ] Les tentatives d'envoi utilisent le transport `null://null` : **aucun email réel n'est transmis**. Attention : ce transport peut faire croire à l'application que l'envoi a réussi ; les scénarios doivent être clairement identifiés comme des simulations.
+- [ ] Suppressions irréversibles **désactivées**.
+- [ ] Sauvegarde et restauration fictives vérifiées ; surveillance et dossier d'exploitation documentés.
+- [ ] Respect des critères de `docs/phase4/02_RECETTE_GO_NO_GO.md`.
 
-Si l'image n'a pas `app:create-admin` compatible, utiliser `app:create-user --role=admin` selon les commandes déjà validées localement. Les mots de passe sont saisis de façon masquée.
+## 8. Accès nécessaires pour poursuivre
 
-## 6. Nginx existant et HTTPS
+Le pont Hermes connecté n'a **pas d'accès SSH distant** : il permet uniquement la préparation et les tests de la codebase locale. L'accès OVHcloud pour réinstaller le VPS et l'accès à la zone DNS doivent être fournis/utilisés **par le propriétaire du serveur**. Ne partager ni clé SSH privée, ni jeton OVH, ni secret dans la conversation.
 
-**Ne pas réinstaller Nginx et ne pas le remplacer par Caddy sur l'hôte.**
-
-1. Préparer un serveur HTTP dédié à `consentement.matblock.com` pour le challenge ACME, sans changer les vhosts existants. Vérifier `nginx -t` avant chaque rechargement.
-2. Créer un certificat Let's Encrypt pour ce domaine via certbot **uniquement une fois le DNS correct**. Utiliser le mode webroot ou la méthode déjà en place ; ne pas utiliser `certbot --standalone` (ports déjà occupés).
-3. Créer un fichier de mot de passe Nginx spécifique à la préproduction (par exemple `htpasswd -B`, permissions restreintes).
-4. Installer le vhost modèle `deploy/nginx/consentement.matblock.com.conf.example`, qui transmet seulement à `127.0.0.1:8091`, désactive le journal d'accès des liens contenant des jetons et rejette les connexions sans authentification Basic.
-5. Vérifier `sudo nginx -t` puis **recharger** Nginx (pas l'arrêter). Vérifier immédiatement `agent.matblock.com`, les services ETPOS/Kudora et le SSH 50500.
-6. Vérifier l'absence d'accès sans authentification (HTTP 401), le bon certificat, le formulaire fictif et la non-indexation. Ne jamais donner cet accès à de vrais clients.
-
-**Pas de changement DNS, Nginx ou certificat réalisé par cette préparation.**
-
-## 7. Recette et état attendu
-
-- [ ] `consentement.matblock.com` pointe vers le VPS et HTTPS est valide ; **DNS A non résolu au 13 octobre 2026** ;
-- [ ] Nginx renvoie HTTP 401 avant authentification Basic, puis une page Symfony valide après authentification ;
-- [ ] Le service d'app n'écoute que sur `127.0.0.1:8091` ; PostgreSQL n'a aucun port public ;
-- [ ] La base ne contient que des données fictives ;
-- [ ] Pas d'envoi réel : `MAILER_DSN=null://null` ; un clic « Envoyer email » doit refuser proprement ;
-- [ ] Authentification Symfony, rôle admin/opérateur/auditeur et génération de lien fictif ;
-- [ ] Recueil Oui/Non, PDF fictif, téléchargement autorisé et journalisation ;
-- [ ] Fiche et panneau « ... » responsive ;
-- [ ] Purge désactivée, simulation uniquement ;
-- [ ] Aucune dégradation de `agent.matblock.com`, ETPOS, Hermes ou Kudora ;
-- [ ] Sauvegarde et restauration à isoler ultérieurement sur données fictives.
-
-## 8. Ce qui manque aujourd'hui
-
-Le pont Hermes connecté à ChatGPT n'autorise actuellement que les opérations locales dans les projets, **pas un terminal SSH sur le VPS**. Le domaine de préproduction n'est pas non plus autorisé pour inspection par l'extension Brave actuellement utilisée. Le contrôle DNS local renvoie **aucune adresse A pour `consentement.matblock.com`** ; vérifier le DNS autoritaire et créer l'enregistrement si absent. Les fichiers ci-dessus sont des **préparatifs**, pas une mise en ligne.
-
-Le schéma Compose fusionné a passé `docker compose config --quiet` : écoute web uniquement `127.0.0.1:8091`, volumes séparés, aucune publication PostgreSQL, emails et purges désactivés. Une tentative de construction d'image sur le Mac **n'a pas abouti**, Docker Desktop ayant retourné une erreur macOS de trousseau/identifiants lors du chargement des métadonnées de l'image FrankenPHP. Cette limitation locale ne permet pas de conclure à une erreur du Dockerfile ni à une réussite du build sur VPS ; la compilation doit être refaite et contrôlée sur le serveur retenu.
-
-**Étape immédiate utile :** obtenir l'inventaire non sensible du VPS et confirmer la méthode de conteneurisation avant d'installer quoi que ce soit. Le déploiement distant peut ensuite être effectué depuis une session SSH autorisée, par l'opérateur.
+**Statut :** architecture FrankenPHP seule préparée, mais **réinstallation, configuration serveur, DNS, build distant et recette HTTPS restent à réaliser**.

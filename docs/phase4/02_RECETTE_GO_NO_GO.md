@@ -15,16 +15,17 @@ Aucun case cochée n'est réputée validée par le seul développement de l'appl
 ## A. Hébergement, DNS, TLS et isolation
 
 - [ ] Fournisseur / région / titulaire du contrat approuvés et confirmés au nom de Velay Précision.
-- [ ] Préproduction sur **VPS MatBlock personnel**, production future sur une infrastructure professionnelle **distincte** ; préproduction isolée des autres services du VPS (ports, projet Compose, réseau, données, accès, secrets).
+- [ ] Préproduction sur **VPS MatBlock réinstallé proprement**, exclusivement réservé à cette application fictive ; production sur une infrastructure professionnelle distincte.
 - [ ] Accès SSH nominatif par clés, audit des droits, pare-feu, mises à jour Linux automatiques ou planifiées.
-- [ ] PostgreSQL non exposé à Internet, application liée seulement à `127.0.0.1:8091` derrière **Nginx existant**, ports publics inchangés, accès administrateur restreint.
-- [ ] Préproduction `consentement.matblock.com` protégée par authentification Nginx supplémentaire et Symfony, sans données personnelles réelles ni envoi SMTP ; aucune indexation.
-- [ ] DNS `consentement.matblock.com` validé vers le VPS MatBlock, **sans modifier** `agent.matblock.com`, les autres services, les MX ni la messagerie de Velay Précision.
+- [ ] PostgreSQL non exposé à Internet, application **FrankenPHP/Caddy directement liée à 80/443**, accès administrateur restreint ; aucun Nginx.
+- [ ] Préproduction `consentement.matblock.com` protégée par **Caddy Basic Auth + Symfony**, sans données personnelles réelles ni envoi SMTP ; aucune indexation.
+- [ ] DNS `consentement.matblock.com` validé vers **l'IP du VPS après réinstallation**, sans modifier les MX ni la messagerie de Velay Précision. Les anciens sous-domaines MatBlock pourront cesser de fonctionner conformément au choix de réinstallation.
 - [ ] Certificat HTTPS valide, renouvellement automatique vérifié, redirection HTTP vers HTTPS.
 - [ ] En-têtes HTTP/cookies validés, y compris cohérence des en-têtes Caddy et Symfony.
 - [ ] Journalisation expurgée des chemins /c/<jeton> et absence de fuite des URL de formulaire.
 
-- [ ] Audit de coexistence validé : Nginx, Kudora, ETPOS et Hermes toujours actifs ; vérification nftables avant toute installation de Docker ou modification réseau.
+- [ ] Réinstallation complète décidée par le propriétaire du VPS après vérification des sauvegardes éventuelles et de l'arrêt définitif des anciens services ; machine vierge et ports 80/443 disponibles.
+- [ ] Installation Docker validée sur le système neuf ; configuration du pare-feu vérifiée après son installation.
 
 ## B. Application et base
 

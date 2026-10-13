@@ -24,11 +24,11 @@ Ce document est un registre de choix. Un élément proposé ci-dessous n'est **p
 | Réf. | Proposition technique | État / décideur |
 | --- | --- | --- |
 | D4-07 | OVHcloud, VPS en datacenter français. Alternative : prestataire UE offrant VPS, DPA, sauvegarde exportable et support adaptés | PROPOSÉ — Stéphane valide le fournisseur, le budget et le titulaire du contrat |
-| D4-08 | **Préproduction sur le VPS personnel MatBlock existant**, `consentement.matblock.com`, sans données réelles ; production future sur hébergement distinct appartenant/contracté par Velay Précision. Ne jamais partager volumes/secrets avec les autres services du VPS. | CONFIRMÉ pour la préproduction le 13/10/2026 — exécution conditionnée à l'audit du VPS |
-| D4-09 | Production : dimensionnement futur après devis. Préproduction : exploiter la capacité résiduelle du VPS MatBlock **après audit CPU/RAM/SSD et observation des services Kudora/ETPOS/Hermes**. Aucun quota présumé disponible. | À VÉRIFIER — responsable technique |
+| D4-08 | **VPS personnel MatBlock réinstallé intégralement**, exclusivement consacré à la préproduction `consentement.matblock.com`, données fictives ; production future sur serveur professionnel distinct. | CONFIRMÉ pour la préproduction ; réinstallation non encore exécutée |
+| D4-09 | Production : dimensionnement après devis. Préproduction : vérifier les ressources du VPS MatBlock après réinstallation propre (CPU/RAM/SSD libres), sans anciens services en fonctionnement. | À VÉRIFIER — responsable technique |
 | D4-10 | Linux LTS maintenu, Docker Engine/Compose, firewall entrant 80/443, SSH réservé aux administrateurs (clé, IP/VPN si possible). PostgreSQL jamais exposé publiquement | RECOMMANDÉ — responsable technique |
-| D4-11 | **Préproduction : Nginx existant** conserve l'entrée 80/443 et TLS, et transmet vers FrankenPHP sur **127.0.0.1:8091** ; aucun second frontal ne prend possession de 80/443. Production : architecture à décider séparément. | CONFIRMÉ pour la préproduction, sous réserve d'audit hôte |
-| D4-12 | Hostname de préproduction **confirmé** : `consentement.matblock.com` sur VPS MatBlock personnel, HTTPS et authentification supplémentaire Nginx, clients fictifs et aucun email réel. | CONFIRMÉ — DNS, certificat et droits d'accès encore à vérifier |
+| D4-11 | **FrankenPHP et son serveur Caddy intégré SEUL**, terminant HTTPS directement sur **80/443 en préproduction et en production**. Aucun Nginx, Apache ou reverse proxy supplémentaire. | CONFIRMÉ pour les deux environnements |
+| D4-12 | Préproduction : `consentement.matblock.com` sur VPS MatBlock réinstallé, HTTPS automatique par Caddy et authentification Basic Caddy, clients fictifs et emails désactivés. | CONFIRMÉ — DNS et certificat encore à configurer |
 | D4-13 | La production utilise ses volumes persistants distincts : base, PDF et données Caddy/certificats, avec chiffrage et sauvegarde hors serveur | RECOMMANDÉ — exploitant |
 | D4-14 | Envoi depuis une boîte dédiée **proposée** : consentement@velay-precision.fr ; adresse de réponse : contact@velay-precision.fr, sous réserve de disponibilité des boîtes et des droits | À CONFIRMER — administrateur Microsoft 365 |
 | D4-15 | **Microsoft Graph via Symfony Mailer** et application Entra dédiée, plutôt que SMTP avec utilisateur/mot de passe | RECOMMANDÉ — administrateur Microsoft 365 |
@@ -43,7 +43,7 @@ Ce document est un registre de choix. Un élément proposé ci-dessous n'est **p
 ### Pourquoi cette proposition ?
 
 - Les charges et le nombre de clients ne justifient pas, à ce stade, Kubernetes ni une architecture distribuée.
-- La préproduction partage désormais le VPS MatBlock avec d'autres services, mais doit être **isolée au niveau application, réseau, volumes, comptes et secrets** et ne jamais recevoir de données réelles. La production Velay Précision restera sur une infrastructure distincte.
+- Le VPS MatBlock sera **réinstallé proprement**, avec suppression assumée des anciens services. Il hébergera uniquement la préproduction. La production Velay Précision sera sur une infrastructure distincte.
 - Un VPS est en général **non administré** : la gestion OS, Docker, PostgreSQL, sauvegardes et incidents reste à la charge de Velay Précision ou de son prestataire. Vérifier ce service dans le contrat.
 - Les tailles indiquées servent à demander des devis. Elles **ne valent pas dimensionnement validé** sans tests de génération PDF, volume de données et trafic.
 
@@ -57,9 +57,9 @@ Ce document est un registre de choix. Un élément proposé ci-dessous n'est **p
 | Préproduction | **consentement.matblock.com** | Nom confirmé, pointage DNS et certificat **non vérifiés** |
 | Email d'envoi | consentement@velay-precision.fr | Adresse proposée, boîte à créer ou à confirmer |
 
-Plan DNS : créer ou modifier uniquement les enregistrements web A/AAAA (ou CNAME si adapté au fournisseur) après allocation des VPS et feu vert. Ne pas modifier les MX existants. Conserver une traçabilité des anciennes valeurs et un TTL adapté à la bascule.
+Plan DNS : créer ou modifier uniquement les enregistrements web A/AAAA (ou CNAME si adapté au fournisseur) après vérification de l'IP du VPS MatBlock **réinstallé** et feu vert. Ne pas modifier les MX existants. Conserver une traçabilité des anciennes valeurs et un TTL adapté à la bascule.
 
-Caddy gère les certificats et renouvellements TLS lorsque le DNS pointe vers l'hôte et que 80/443 sont accessibles ; ses volumes /data et /config doivent être persistants. Confirmer la chaîne de proxy si un pare-feu ou CDN est ajouté. Prévoir HTTPS, vérification du certificat, HSTS uniquement après recette, et surveillance d'expiration.
+Caddy, intégré à FrankenPHP, gère **directement** les certificats et renouvellements TLS lorsque le DNS pointe vers l'hôte et que 80/443 sont accessibles ; ses volumes /data et /config doivent être persistants. Aucun frontal Nginx n'est utilisé. Prévoir HTTPS, vérification du certificat, HSTS uniquement après recette, et surveillance d'expiration.
 
 Important : le domaine **web** consentement.velay-precision.fr n'est pas nécessairement le domaine **expéditeur** velay-precision.fr. Vérifier SPF/DKIM/DMARC pour le domaine exact de la boîte émettrice ; ne jamais créer un second enregistrement SPF concurrent. Les CNAME DKIM doivent être récupérés depuis le tenant Microsoft 365, jamais inventés.
 
@@ -103,7 +103,7 @@ La documentation du README contenant encore un exemple SMTP classique devra êtr
 
 ## 7. Décisions requises pour passer de la planification à l'exécution
 
-**Porte A — avant commande/infrastructure :** signer les décisions D4-07 à D4-13 et nommer les responsables DNS, Microsoft 365 et exploitation.
+**Porte A — avant infrastructure de production :** signer les décisions D4-07 à D4-13 et nommer les responsables DNS, Microsoft 365 et exploitation. Pour la **préproduction**, le choix du VPS personnel réinstallé et de FrankenPHP seul est confirmé ; l'effacement nécessite la vérification de la perte/backup des anciens services par son propriétaire.
 
 **Porte B — avant émission de mails réels :** approuver D4-14 à D4-17, tester l'envoi depuis la boîte autorisée et limiter les destinataires de test.
 

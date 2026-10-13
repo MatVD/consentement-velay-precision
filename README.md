@@ -107,12 +107,12 @@ Le menu **Historique des archives** affiche à tous les collaborateurs autorisé
 
 ## Préproduction MatBlock (configuration en préparation)
 
-La préproduction est prévue sur **consentement.matblock.com**, hébergée sur le VPS personnel MatBlock existant. Le service Symfony sera isolé sur `127.0.0.1:8091`, derrière Nginx et une authentification supplémentaire. Les emails réels et les purges irréversibles sont désactivés. Les instructions sont dans `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` ; **le site n'est pas encore déployé**.
+La préproduction est prévue sur **consentement.matblock.com**, sur un **VPS MatBlock réinstallé proprement**. **FrankenPHP/Caddy** y assurera seul HTTP/HTTPS sur les ports **80/443**, sans Nginx. Caddy ajoutera une authentification Basic à celle de Symfony. Les emails réels et les purges irréversibles sont désactivés. Les instructions et précautions avant effacement se trouvent dans `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` ; **le serveur n'a pas encore été réinstallé et le site n'est pas déployé**.
 
 ## Mise en production (avant de lancer les premiers vrais envois)
 
 1. Examiner et faire valider le texte de consentement (`src/Service/ConsentPolicy.php`) et l'information RGPD.
-2. Configurer une infrastructure avec DNS, ports 80/443 libres, sauvegardes et supervision. **Sur un serveur déjà occupé par Nginx sur 80/443, ne pas déployer tel quel** : prévoir une migration ou une reverse-proxy maîtrisée.
+2. Configurer une infrastructure indépendante avec DNS, ports 80/443 disponibles, sauvegardes et supervision. **FrankenPHP/Caddy est le seul serveur HTTP/HTTPS** dans les deux environnements. La préproduction utilise le VPS personnel réinstallé et la production un VPS professionnel distinct.
 3. Dans `.env`, renseigner les paramètres :
 
    ```dotenv

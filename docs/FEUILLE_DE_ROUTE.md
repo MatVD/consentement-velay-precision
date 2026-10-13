@@ -66,7 +66,7 @@
 
 ## Phase 4 — Préparation et mise en production
 
-- Définir l'hébergement et la topologie HTTPS/reverse-proxy, DNS, secrets, SMTP et délivrabilité.
+- Définir l'hébergement et le HTTPS **direct par FrankenPHP/Caddy (sans reverse proxy)**, DNS, secrets, Microsoft Graph et délivrabilité.
 - Figer versions/images Docker ; préparer migrations contrôlées, retour arrière et stockage persistant.
 - Mettre en place supervision, journaux, alertes de pannes et contrôle des sauvegardes.
 - Déployer d'abord dans un environnement de préproduction isolé puis réaliser la recette exhaustive.
@@ -74,7 +74,7 @@
 
 **Critères de fin de phase :** préproduction validée et processus d'exploitation documenté ; mise en service distinctement approuvée.
 
-**État :** planification et **préparation technique locale** (13 octobre 2026). La préproduction a été autorisée sur le **VPS personnel MatBlock existant** à `consentement.matblock.com`, derrière le Nginx déjà présent. Les fichiers `compose.preprod.yaml`, `deploy/` et `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` sont préparés ; **aucune installation distante, DNS ou mise en ligne n'est effectuée** faute d'accès SSH via l'outil actuellement connecté et sans audit de coexistence du VPS. La production Velay reste prévue sur une infrastructure indépendante. Références : les quatre documents de `docs/phase4/` ; accès Microsoft Entra et validations RGPD restent à obtenir.
+**État :** préparation technique locale actualisée le 13 octobre 2026. La préproduction utilisera le **VPS personnel MatBlock réinstallé proprement**, à `consentement.matblock.com`, et **FrankenPHP/Caddy seul**, en HTTPS direct sur 80/443 **comme la production future**. La suppression des anciens services est acceptée en principe, mais aucune réinstallation, aucun effacement distant, DNS ou déploiement n'ont été effectués ; vérifier les sauvegardes éventuelles et l'accès OVH avant la réinstallation. Les fichiers `compose.preprod.yaml`, `deploy/caddy/Caddyfile.preprod` et `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` sont prêts pour la suite. La production Velay restera sur une infrastructure indépendante. L'accès Microsoft Entra et les validations RGPD restent à obtenir.
 
 ## Phase 5 — Évolutions métier (V2 à arbitrer)
 

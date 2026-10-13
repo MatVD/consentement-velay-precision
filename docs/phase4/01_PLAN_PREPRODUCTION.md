@@ -8,7 +8,7 @@ Références croisées : 00_DECISIONS_INFRASTRUCTURE.md, 02_RECETTE_GO_NO_GO.md,
 ## Principes de travail
 
 - Toutes les futures évolutions de code seront réalisées sur **main**, conformément au choix utilisateur. Vérifier git status et les changements d'autres agents avant chaque étape. Un commit cohérent par sous-ensemble ; **pas de push** sans demande.
-- **Nouvelle instruction du 13/10/2026 :** la préproduction doit être déployée sur le VPS MatBlock existant à `consentement.matblock.com`. La création/mise en ligne y est autorisée en principe ; l'exécution distante reste soumise à l'accès SSH réel, au DNS et à l'audit de compatibilité avec les services Nginx/Kudora/ETPOS déjà en place. Aucun achat, production Velay ou envoi réel n'est autorisé.
+- **Instruction du 13/10/2026 :** repartir sur un **VPS MatBlock personnel réinstallé proprement** pour `consentement.matblock.com`, avec **FrankenPHP/Caddy seul** sur les ports 80/443, sans Nginx. L'utilisateur autorise la disparition des anciens services ; le propriétaire doit vérifier la perte des données et les sauvegardes avant de demander la réinstallation OVH. L'exécution reste soumise à un accès serveur autorisé et au DNS. Aucun achat ni déploiement de production Velay n'est autorisé.
 - Deux environnements **physiquement et logiquement séparés** recommandés ; aucune copie de données personnelles réelles dans l'environnement de recette.
 - Chaque sous-phase peut se terminer en autonomie, avec tests et compte rendu. Arrêter avant chaque opération externe qui demande une décision ou des accès.
 - Les composants métier actuels sont conservés : déclarations Oui/Non, archivage, téléchargements PDF et habilitations.
@@ -19,7 +19,7 @@ Références croisées : 00_DECISIONS_INFRASTRUCTURE.md, 02_RECETTE_GO_NO_GO.md,
 | --- | --- | --- | --- | --- |
 | 4.0 | Figer les décisions d'architecture, budget, responsables et propriété des comptes | Direction, responsable DNS, admin Microsoft 365 | Registre 00 ; choix signés | Porte A |
 | 4.1 | Préparer le code « production-ready » sans accès Internet public | D4-07 à D4-13, configuration validée | Composer, Docker/Compose, secrets, logs, health, README | Tests locaux |
-| 4.2 | Déployer préproduction sur le VPS MatBlock existant sans perturber ses services | Audit SSH/DNS/Docker/nftables et ressources ; accès SSH permis | `compose.preprod.yaml`, Nginx existant → `127.0.0.1:8091`, HTTPS/auth supplémentaire, DB et PDF séparés | Contrôle des services existants, réseau et TLS |
+| 4.2 | Réinstaller le VPS MatBlock puis y déployer la préproduction avec FrankenPHP seul | Vérifier données/sauvegardes, accès OVH/SSH, Docker et DNS | `compose.preprod.yaml`, Caddy en HTTPS direct sur 80/443, Basic Auth Caddy, DB et PDF isolés | Contrôles TLS, réseau et recette |
 | 4.3 | Intégrer Microsoft Graph et tester le mail contrôlé | Application Entra, boîte, RBAC et destinataires tests approuvés | Bridge Symfony Mailer, transport, erreurs, traçabilité | Envoi/rejet contrôlés |
 | 4.4 | Activer les sauvegardes externes, vérification et monitoring | Stockage, secrets et politiques approuvés | Routine chiffrée, tests de restauration, alertes | Reprise documentée |
 | 4.5 | Effectuer recette de préproduction et corriger | Environnement stabilisé, fixtures et comptes tests | Procès-verbal de recette + anomalies | Porte de recette |
@@ -28,7 +28,7 @@ Références croisées : 00_DECISIONS_INFRASTRUCTURE.md, 02_RECETTE_GO_NO_GO.md,
 
 ### 4.0 — Cadrage (en cours)
 
-- [x] Préproduction : VPS MatBlock personnel existant choisi, **réservé à des données fictives**.
+- [x] Préproduction : VPS MatBlock personnel choisi pour **réinstallation propre** et usage avec données fictives uniquement ; la réinstallation n'a pas encore eu lieu.
 - [ ] Production : choisir l'hébergeur, le niveau de support, le budget et la propriété des données/contrats ; ne jamais la confondre avec la préproduction.
 - [ ] Confirmer l'administration de la zone DNS **matblock.com** pour la préproduction et, séparément, celle de **velay-precision.fr** pour la production.
 - [ ] Confirmer si l'entreprise a un tenant Microsoft 365/Exchange Online administrable, une boîte dédiée et un interlocuteur autorisé à restreindre Graph Mail.Send.
@@ -62,13 +62,14 @@ Références croisées : 00_DECISIONS_INFRASTRUCTURE.md, 02_RECETTE_GO_NO_GO.md,
 ### 4.2 — Infrastructure de préproduction
 
 Une fois le choix d'hébergement approuvé :
-- [ ] Auditer le **VPS personnel existant** avant toute modification : Nginx, ETPOS, Kudora, Hermes, nftables, ressources, disponibilité du port 8091, Docker absent/présent, SSH par clé.
-- [ ] Décider de la méthode de conteneurisation sans perturber les règles nftables ; **ne pas installer Docker sur ce VPS sans examen préalable**.
+- [ ] Avant effacement du VPS : vérifier perte/sauvegardes nécessaires des applications Nginx, ETPOS, Kudora et Hermes, accès de secours OVH et empreintes SSH.
+- [ ] Réinstaller le VPS MatBlock depuis OVHcloud avec Linux LTS ; **aucune commande destructive sur l'ancien serveur**.
+- [ ] Sur système vierge : sécuriser SSH/firewall, mettre à jour Linux, vérifier RAM/disque, confirmer que 80/443 sont libres.
 - [ ] Installer Docker / Compose avec versions documentées et accès admin restreint.
 - [ ] Configurer exclusivement la préproduction : base et volume PDF ne contenant que des fixtures synthétiques, secrets distincts, SMTP désactivé par défaut.
-- [ ] Pointer **consentement.matblock.com** sur le VPS après vérification DNS, conserver **Nginx comme terminaison HTTPS** et configurer un vhost supplémentaire avec authentification Basic, sans modifier les vhosts existants.
-- [ ] Utiliser `compose.preprod.yaml` uniquement derrière Nginx sur `127.0.0.1:8091` ; FrankenPHP HTTP interne, base et volumes isolés, emails désactivés.
-- [ ] Vérifier l'accès des testeurs autorisés via authentification Basic et Symfony, sans exposer les liens de recette à des clients réels.
+- [ ] Pointer **consentement.matblock.com** sur l'IP vérifiée après réinstallation. **Caddy intégré à FrankenPHP** obtient et renouvelle HTTPS directement ; aucune installation Nginx.
+- [ ] Déployer `compose.preprod.yaml` : FrankenPHP/Caddy publie **80/tcp, 443/tcp et 443/udp** ; PostgreSQL reste interne, emails et purge désactivés, volumes distincts.
+- [ ] Vérifier l'accès des testeurs via **Caddy Basic Auth et Symfony**, sans exposer les liens de recette à de vrais clients.
 - [ ] Suivre `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` pour les commandes et les précautions de coexistence sur le VPS.
 - [ ] Vérifier journaux, certificat, DNS, IPv4/IPv6, ports, sauvegarde et mesures de ressources.
 
@@ -124,7 +125,7 @@ Définir, **sans exécuter** :
 6. Stratégie de retour arrière : rollback de l'image uniquement si la migration DB est compatible ; autrement restauration isolée/contrôlée, sans écrire sur les données réelles tant qu'une reprise n'est pas validée.
 7. Accord GO écrit distinct de l'autorisation de préproduction.
 
-**Interdits sans nouveau feu vert :** achat, création de comptes administrateurs réels, modification du domaine **de production** Velay Précision, secrets Microsoft, migration sur serveur de production, envoi à des clients réels, activation de la purge irréversible. Pour la préproduction MatBlock autorisée, **ne rien installer ni modifier sur le VPS tant que l'audit de coexistence et un accès SSH adapté ne sont pas disponibles**.
+**Interdits sans nouveau feu vert :** achat pour la production, création de comptes administrateurs réels, modification DNS **de production** Velay Précision, secrets Microsoft, migration sur serveur de production, envoi à des clients réels, activation de la purge irréversible. La réinstallation du VPS personnel est souhaitée mais **doit être lancée par le propriétaire après vérification des données à perdre et des éventuelles sauvegardes** ; aucun accès SSH/OVH n'est actuellement disponible pour l'effectuer depuis ChatGPT.
 
 ## Méthode Git / livrables
 
