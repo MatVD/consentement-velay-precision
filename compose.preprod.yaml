@@ -1,0 +1,28 @@
+# Preproduction on the existing MatBlock VPS, behind the host's Nginx.
+# Never use compose.prod.yaml here: it binds 80/443 already used by Nginx.
+# Launch with: docker compose --env-file /etc/velay-consentement/preprod.env -f compose.yaml -f compose.preprod.yaml ...
+name: velay-consentement-preprod
+services:
+  app:
+    build:
+      args:
+        APP_BUILD_ENV: prod
+    ports:
+      - "127.0.0.1:${PREPROD_HTTP_PORT:-8091}:80"
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      SERVER_NAME: ":80"
+      PUBLIC_BASE_URL: "https://consentement.matblock.com"
+      # No outbound customer email from preproduction.
+      MAILER_DSN: "null://null"
+      MAIL_FROM: "preprod-no-reply@example.invalid"
+      # Replace with the actual host/gateway IP seen by PHP before testing.
+      # Never set this to 0.0.0.0/0 or "private_ranges" without a security review.
+      SYMFONY_TRUSTED_PROXIES: "${PREPROD_TRUSTED_PROXIES:-127.0.0.1}"
+      SYMFONY_TRUSTED_HOSTS: "^consentement\\.matblock\\.com$"
+      VELAY_RETENTION_PURGE_ENABLED: "0"
+    # App and DB remain on their own Compose project network.
+  database:
+    # The base Compose file already publishes no PostgreSQL port.
+    ports: []
