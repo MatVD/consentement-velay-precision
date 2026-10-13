@@ -35,7 +35,13 @@ ssh -p 50500 ubuntu@51.75.25.71
 
 Vérifier l'identité réelle de l'hôte (clé `known_hosts`, empreinte vérifiée avant toute acceptation) et ne transmettre aucune clé privée dans ChatGPT.
 
-Sur le VPS, exécuter un audit équivalent à `deploy/scripts/vps_preflight.sh` : RAM et disque disponibles, `ss -ltn`, statut Nginx, ETPOS, Kudora, `docker --version`, `docker compose version`, version de Nginx et certbot. **Ne pas supposer que Docker est déjà installé.** Examiner également nftables et les ports 80/443/50500/8787, sans modifier leurs règles.
+Depuis le répertoire local du projet, il est possible d'exécuter directement l'audit **en lecture seule** à travers la session SSH autorisée, sans copier le projet :
+
+```bash
+ssh -p 50500 ubuntu@51.75.25.71 'sh -s' < deploy/scripts/vps_preflight.sh
+```
+
+Le script affiche uniquement RAM/disque disponibles, ports en écoute, statut Nginx, ETPOS, Kudora, Docker/Compose et les outils présents. **Ne pas supposer que Docker est déjà installé.** Examiner également nftables et les ports 80/443/50500/8787, sans modifier leurs règles.
 
 Critères de poursuite : CPU/RAM/disque suffisants pour PostgreSQL 18 et FrankenPHP, pas de conflit port 8091, méthode de conteneurisation compatible avec le firewall en place, accès aux sauvegardes/rollback, services existants stables.
 
@@ -74,7 +80,7 @@ rsync -av -e 'ssh -p 50500' \
 
 Ne pas utiliser `--delete` sans révision des chemins : cela pourrait effacer des fichiers d'exploitation. Les dumps et secrets doivent rester hors du dépôt.
 
-Créer **sur le VPS uniquement**, avec permissions 600, un fichier `/etc/velay-consentement/preprod.env` propre à l'application. Y mettre `APP_SECRET` et `DB_PASSWORD` tirés aléatoirement (32 octets minimum, hexadécimal de préférence), `PREPROD_HTTP_PORT=8091`, et `PREPROD_TRUSTED_PROXIES` réglé à l'adresse exacte de la passerelle réseau Docker observée en test. Ne jamais copier `deploy/preprod.env.example` en production sans remplacer les exemples.
+Créer **sur le VPS uniquement**, avec permissions 600 et **lisible par le compte d'exploitation autorisé à lancer Compose**, un fichier `/etc/velay-consentement/preprod.env` propre à l'application. Y mettre `APP_SECRET` et `DB_PASSWORD` tirés aléatoirement (32 octets minimum, hexadécimal de préférence), `PREPROD_HTTP_PORT=8091`, et `PREPROD_TRUSTED_PROXIES` réglé à l'adresse exacte de la passerelle réseau Docker observée en test. Ne jamais copier `deploy/preprod.env.example` en production sans remplacer les exemples.
 
 ## 5. Démarrage conteneurs isolés (après validation de la présence de Docker)
 
