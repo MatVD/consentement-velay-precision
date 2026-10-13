@@ -24,11 +24,11 @@ Ce document est un registre de choix. Un élément proposé ci-dessous n'est **p
 | Réf. | Proposition technique | État / décideur |
 | --- | --- | --- |
 | D4-07 | OVHcloud, VPS en datacenter français. Alternative : prestataire UE offrant VPS, DPA, sauvegarde exportable et support adaptés | PROPOSÉ — Stéphane valide le fournisseur, le budget et le titulaire du contrat |
-| D4-08 | **Deux environnements isolés** : VPS production dédié et VPS préproduction séparé. Pas de volume PostgreSQL ni de secret partagé | PROPOSÉ — accord budgétaire |
-| D4-09 | Production : point de départ 4 vCPU / 8 Go RAM / disque SSD 80 Go minimum à ajuster selon volumétrie PDF. Préproduction : 2 vCPU / 4 Go et 40 Go au départ | HYPOTHÈSE de capacité — benchmark et chiffrage |
+| D4-08 | **Préproduction sur le VPS personnel MatBlock existant**, `consentement.matblock.com`, sans données réelles ; production future sur hébergement distinct appartenant/contracté par Velay Précision. Ne jamais partager volumes/secrets avec les autres services du VPS. | CONFIRMÉ pour la préproduction le 13/10/2026 — exécution conditionnée à l'audit du VPS |
+| D4-09 | Production : dimensionnement futur après devis. Préproduction : exploiter la capacité résiduelle du VPS MatBlock **après audit CPU/RAM/SSD et observation des services Kudora/ETPOS/Hermes**. Aucun quota présumé disponible. | À VÉRIFIER — responsable technique |
 | D4-10 | Linux LTS maintenu, Docker Engine/Compose, firewall entrant 80/443, SSH réservé aux administrateurs (clé, IP/VPN si possible). PostgreSQL jamais exposé publiquement | RECOMMANDÉ — responsable technique |
-| D4-11 | **Caddy/FrankenPHP seul** en terminaison TLS dans un premier temps : pas de Nginx frontal supplémentaire sans besoin démontré | RECOMMANDÉ — technique |
-| D4-12 | Hostname de préproduction proposé : preprod-consentement.velay-precision.fr, certificat HTTPS et contrôle d'accès complémentaire (VPN/SSO/allowlist), sans données réelles | PROPOSÉ — responsable DNS |
+| D4-11 | **Préproduction : Nginx existant** conserve l'entrée 80/443 et TLS, et transmet vers FrankenPHP sur **127.0.0.1:8091** ; aucun second frontal ne prend possession de 80/443. Production : architecture à décider séparément. | CONFIRMÉ pour la préproduction, sous réserve d'audit hôte |
+| D4-12 | Hostname de préproduction **confirmé** : `consentement.matblock.com` sur VPS MatBlock personnel, HTTPS et authentification supplémentaire Nginx, clients fictifs et aucun email réel. | CONFIRMÉ — DNS, certificat et droits d'accès encore à vérifier |
 | D4-13 | La production utilise ses volumes persistants distincts : base, PDF et données Caddy/certificats, avec chiffrage et sauvegarde hors serveur | RECOMMANDÉ — exploitant |
 | D4-14 | Envoi depuis une boîte dédiée **proposée** : consentement@velay-precision.fr ; adresse de réponse : contact@velay-precision.fr, sous réserve de disponibilité des boîtes et des droits | À CONFIRMER — administrateur Microsoft 365 |
 | D4-15 | **Microsoft Graph via Symfony Mailer** et application Entra dédiée, plutôt que SMTP avec utilisateur/mot de passe | RECOMMANDÉ — administrateur Microsoft 365 |
@@ -43,7 +43,7 @@ Ce document est un registre de choix. Un élément proposé ci-dessous n'est **p
 ### Pourquoi cette proposition ?
 
 - Les charges et le nombre de clients ne justifient pas, à ce stade, Kubernetes ni une architecture distribuée.
-- Deux VPS créent une réelle séparation opérationnelle et permettent de répéter migrations/restaurations sans manipuler de données clients.
+- La préproduction partage désormais le VPS MatBlock avec d'autres services, mais doit être **isolée au niveau application, réseau, volumes, comptes et secrets** et ne jamais recevoir de données réelles. La production Velay Précision restera sur une infrastructure distincte.
 - Un VPS est en général **non administré** : la gestion OS, Docker, PostgreSQL, sauvegardes et incidents reste à la charge de Velay Précision ou de son prestataire. Vérifier ce service dans le contrat.
 - Les tailles indiquées servent à demander des devis. Elles **ne valent pas dimensionnement validé** sans tests de génération PDF, volume de données et trafic.
 
@@ -54,7 +54,7 @@ Ce document est un registre de choix. Un élément proposé ci-dessous n'est **p
 | Usage | Nom proposé | État |
 | --- | --- | --- |
 | Production | consentement.velay-precision.fr | Nom confirmé ; **pas de pointage décidé/appliqué** |
-| Préproduction | preprod-consentement.velay-precision.fr | Nom proposé, à approuver |
+| Préproduction | **consentement.matblock.com** | Nom confirmé, pointage DNS et certificat **non vérifiés** |
 | Email d'envoi | consentement@velay-precision.fr | Adresse proposée, boîte à créer ou à confirmer |
 
 Plan DNS : créer ou modifier uniquement les enregistrements web A/AAAA (ou CNAME si adapté au fournisseur) après allocation des VPS et feu vert. Ne pas modifier les MX existants. Conserver une traçabilité des anciennes valeurs et un TTL adapté à la bascule.

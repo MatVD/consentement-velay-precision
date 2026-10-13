@@ -105,6 +105,10 @@ Un administrateur peut ouvrir les **actions « … » de la fiche client**, sais
 
 Le menu **Historique des archives** affiche à tous les collaborateurs autorisés uniquement les types de transition regroupés **par mois**, sans identifiant client. L'option A a été retenue : **1 an d'archive normale, puis uniquement des statistiques mensuelles agrégées accessibles aux administrateurs jusqu'à +3 ans**. Après +1 an, la suppression de la fiche et des PDF est irréversible. Le traitement est implémenté mais **désactivé par défaut** : `app:retention:process` effectue uniquement une simulation, sauf activation serveur et confirmations explicites. Aucun cron destructif n'est planifié. Voir `docs/CYCLE_VIE_CLIENTS.md` avant de mettre en exploitation.
 
+## Préproduction MatBlock (configuration en préparation)
+
+La préproduction est prévue sur **consentement.matblock.com**, hébergée sur le VPS personnel MatBlock existant. Le service Symfony sera isolé sur `127.0.0.1:8091`, derrière Nginx et une authentification supplémentaire. Les emails réels et les purges irréversibles sont désactivés. Les instructions sont dans `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` ; **le site n'est pas encore déployé**.
+
 ## Mise en production (avant de lancer les premiers vrais envois)
 
 1. Examiner et faire valider le texte de consentement (`src/Service/ConsentPolicy.php`) et l'information RGPD.

@@ -8,7 +8,7 @@ Références croisées : 00_DECISIONS_INFRASTRUCTURE.md, 02_RECETTE_GO_NO_GO.md,
 ## Principes de travail
 
 - Toutes les futures évolutions de code seront réalisées sur **main**, conformément au choix utilisateur. Vérifier git status et les changements d'autres agents avant chaque étape. Un commit cohérent par sous-ensemble ; **pas de push** sans demande.
-- La présente demande autorise la conception du plan, **pas** l'achat d'un VPS, la modification DNS, la création d'identifiants Microsoft, le déploiement, une migration ou l'envoi de vrais emails.
+- **Nouvelle instruction du 13/10/2026 :** la préproduction doit être déployée sur le VPS MatBlock existant à `consentement.matblock.com`. La création/mise en ligne y est autorisée en principe ; l'exécution distante reste soumise à l'accès SSH réel, au DNS et à l'audit de compatibilité avec les services Nginx/Kudora/ETPOS déjà en place. Aucun achat, production Velay ou envoi réel n'est autorisé.
 - Deux environnements **physiquement et logiquement séparés** recommandés ; aucune copie de données personnelles réelles dans l'environnement de recette.
 - Chaque sous-phase peut se terminer en autonomie, avec tests et compte rendu. Arrêter avant chaque opération externe qui demande une décision ou des accès.
 - Les composants métier actuels sont conservés : déclarations Oui/Non, archivage, téléchargements PDF et habilitations.
@@ -19,7 +19,7 @@ Références croisées : 00_DECISIONS_INFRASTRUCTURE.md, 02_RECETTE_GO_NO_GO.md,
 | --- | --- | --- | --- | --- |
 | 4.0 | Figer les décisions d'architecture, budget, responsables et propriété des comptes | Direction, responsable DNS, admin Microsoft 365 | Registre 00 ; choix signés | Porte A |
 | 4.1 | Préparer le code « production-ready » sans accès Internet public | D4-07 à D4-13, configuration validée | Composer, Docker/Compose, secrets, logs, health, README | Tests locaux |
-| 4.2 | Provisionner préproduction isolée | Accord explicite de création du VPS, DNS de préproduction | VPS dédié, HTTPS, volumes, base et fixtures | Contrôle réseau et TLS |
+| 4.2 | Déployer préproduction sur le VPS MatBlock existant sans perturber ses services | Audit SSH/DNS/Docker/nftables et ressources ; accès SSH permis | `compose.preprod.yaml`, Nginx existant → `127.0.0.1:8091`, HTTPS/auth supplémentaire, DB et PDF séparés | Contrôle des services existants, réseau et TLS |
 | 4.3 | Intégrer Microsoft Graph et tester le mail contrôlé | Application Entra, boîte, RBAC et destinataires tests approuvés | Bridge Symfony Mailer, transport, erreurs, traçabilité | Envoi/rejet contrôlés |
 | 4.4 | Activer les sauvegardes externes, vérification et monitoring | Stockage, secrets et politiques approuvés | Routine chiffrée, tests de restauration, alertes | Reprise documentée |
 | 4.5 | Effectuer recette de préproduction et corriger | Environnement stabilisé, fixtures et comptes tests | Procès-verbal de recette + anomalies | Porte de recette |
@@ -28,8 +28,9 @@ Références croisées : 00_DECISIONS_INFRASTRUCTURE.md, 02_RECETTE_GO_NO_GO.md,
 
 ### 4.0 — Cadrage (en cours)
 
-- [ ] Acter le fournisseur, la localisation des données, le niveau de support et le budget TTC/HT total des deux VPS + stockage/monitoring.
-- [ ] Confirmer la zone DNS gérée pour velay-precision.fr et le responsable autorisé.
+- [x] Préproduction : VPS MatBlock personnel existant choisi, **réservé à des données fictives**.
+- [ ] Production : choisir l'hébergeur, le niveau de support, le budget et la propriété des données/contrats ; ne jamais la confondre avec la préproduction.
+- [ ] Confirmer l'administration de la zone DNS **matblock.com** pour la préproduction et, séparément, celle de **velay-precision.fr** pour la production.
 - [ ] Confirmer si l'entreprise a un tenant Microsoft 365/Exchange Online administrable, une boîte dédiée et un interlocuteur autorisé à restreindre Graph Mail.Send.
 - [ ] Nommer un responsable des sauvegardes et de la réponse aux incidents.
 - [ ] Approuver l'hébergement UE, les sous-traitants et les termes de confidentialité/RGPD.
@@ -61,11 +62,14 @@ Références croisées : 00_DECISIONS_INFRASTRUCTURE.md, 02_RECETTE_GO_NO_GO.md,
 ### 4.2 — Infrastructure de préproduction
 
 Une fois le choix d'hébergement approuvé :
-- [ ] Créer VPS de préproduction au nom de la société, Linux LTS patché, SSH par clé, firewall, droits nominaux et horloge NTP.
+- [ ] Auditer le **VPS personnel existant** avant toute modification : Nginx, ETPOS, Kudora, Hermes, nftables, ressources, disponibilité du port 8091, Docker absent/présent, SSH par clé.
+- [ ] Décider de la méthode de conteneurisation sans perturber les règles nftables ; **ne pas installer Docker sur ce VPS sans examen préalable**.
 - [ ] Installer Docker / Compose avec versions documentées et accès admin restreint.
 - [ ] Configurer exclusivement la préproduction : base et volume PDF ne contenant que des fixtures synthétiques, secrets distincts, SMTP désactivé par défaut.
-- [ ] Prévoir preprod-consentement.velay-precision.fr **après** validation DNS et installer TLS via Caddy. Accès protégé par VPN/identity-aware proxy ou ACL hors des scénarios contrôlés.
-- [ ] Vérifier l'accès nécessaire aux testeurs sans contourner la protection de /admin ni exposer les liens de recette à des clients.
+- [ ] Pointer **consentement.matblock.com** sur le VPS après vérification DNS, conserver **Nginx comme terminaison HTTPS** et configurer un vhost supplémentaire avec authentification Basic, sans modifier les vhosts existants.
+- [ ] Utiliser `compose.preprod.yaml` uniquement derrière Nginx sur `127.0.0.1:8091` ; FrankenPHP HTTP interne, base et volumes isolés, emails désactivés.
+- [ ] Vérifier l'accès des testeurs autorisés via authentification Basic et Symfony, sans exposer les liens de recette à des clients réels.
+- [ ] Suivre `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` pour les commandes et les précautions de coexistence sur le VPS.
 - [ ] Vérifier journaux, certificat, DNS, IPv4/IPv6, ports, sauvegarde et mesures de ressources.
 
 **Vérifications :** hostname, certificat valide, redirection HTTP→HTTPS, inaccessible depuis des réseaux non autorisés, services et DB sains, rollback de test.
@@ -120,7 +124,7 @@ Définir, **sans exécuter** :
 6. Stratégie de retour arrière : rollback de l'image uniquement si la migration DB est compatible ; autrement restauration isolée/contrôlée, sans écrire sur les données réelles tant qu'une reprise n'est pas validée.
 7. Accord GO écrit distinct de l'autorisation de préproduction.
 
-**Interdits sans nouveau feu vert :** achat, création de comptes administrateurs réels, modifications DNS, secrets Microsoft, migration sur serveur de production, ouverture d'un domaine public, envoi de vrais clients, activation de la purge irréversible.
+**Interdits sans nouveau feu vert :** achat, création de comptes administrateurs réels, modification du domaine **de production** Velay Précision, secrets Microsoft, migration sur serveur de production, envoi à des clients réels, activation de la purge irréversible. Pour la préproduction MatBlock autorisée, **ne rien installer ni modifier sur le VPS tant que l'audit de coexistence et un accès SSH adapté ne sont pas disponibles**.
 
 ## Méthode Git / livrables
 

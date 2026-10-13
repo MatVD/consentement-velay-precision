@@ -74,7 +74,7 @@
 
 **Critères de fin de phase :** préproduction validée et processus d'exploitation documenté ; mise en service distinctement approuvée.
 
-**État :** **planification documentée le 13 octobre 2026, sans achat, sans environnement créé et sans déploiement**. Références : `docs/phase4/00_DECISIONS_INFRASTRUCTURE.md`, `docs/phase4/01_PLAN_PREPRODUCTION.md` et `docs/phase4/02_RECETTE_GO_NO_GO.md`. Fournisseur, budget, DNS, accès Microsoft Entra et responsabilités restent à approuver avant exécution.
+**État :** planification et **préparation technique locale** (13 octobre 2026). La préproduction a été autorisée sur le **VPS personnel MatBlock existant** à `consentement.matblock.com`, derrière le Nginx déjà présent. Les fichiers `compose.preprod.yaml`, `deploy/` et `docs/phase4/03_DEPLOIEMENT_PREPROD_MATBLOCK.md` sont préparés ; **aucune installation distante, DNS ou mise en ligne n'est effectuée** faute d'accès SSH via l'outil actuellement connecté et sans audit de coexistence du VPS. La production Velay reste prévue sur une infrastructure indépendante. Références : les quatre documents de `docs/phase4/` ; accès Microsoft Entra et validations RGPD restent à obtenir.
 
 ## Phase 5 — Évolutions métier (V2 à arbitrer)
 
