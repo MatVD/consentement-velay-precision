@@ -19,6 +19,10 @@ final class PreproductionConfigurationTest extends TestCase
         self::assertSame('velay-consentement-preprod', $stage['name']);
         self::assertSame('prod', $stage['services']['app']['environment']['APP_ENV']);
         self::assertSame('0', $stage['services']['app']['environment']['APP_DEBUG']);
+        self::assertSame(
+            ['disable_dotenv' => true],
+            json_decode($stage['services']['app']['environment']['APP_RUNTIME_OPTIONS'], true, 512, JSON_THROW_ON_ERROR)
+        );
         self::assertSame('consentement.matblock.com', $stage['services']['app']['environment']['SERVER_NAME']);
         self::assertSame('null://null', $stage['services']['app']['environment']['MAILER_DSN']);
         self::assertSame('0', $stage['services']['app']['environment']['VELAY_RETENTION_PURGE_ENABLED']);
@@ -59,6 +63,10 @@ final class PreproductionConfigurationTest extends TestCase
         self::assertSame(['80:80', '443:443', '443:443/udp'], $prod['services']['app']['ports']);
         self::assertSame('prod', $prod['services']['app']['environment']['APP_ENV']);
         self::assertSame('0', $prod['services']['app']['environment']['APP_DEBUG']);
+        self::assertSame(
+            ['disable_dotenv' => true],
+            json_decode($prod['services']['app']['environment']['APP_RUNTIME_OPTIONS'], true, 512, JSON_THROW_ON_ERROR)
+        );
 
         $caddyfile = file_get_contents($this->root().'/docker/frankenphp/Caddyfile');
         self::assertIsString($caddyfile);

@@ -7,3 +7,5 @@ services:
     environment:
       APP_ENV: prod
       APP_DEBUG: '0'
+      # Do not require a .env file inside the production Docker image.
+      APP_RUNTIME_OPTIONS: '{"disable_dotenv":true}'
