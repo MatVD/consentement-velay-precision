@@ -1,0 +1,21 @@
+# Caddy is FrankenPHP's built-in HTTP server and TLS terminator.
+# Automatic HTTPS uses the persisted /data and /config volumes from Compose.
+# Do NOT log request URIs: /c/<token> contains a private bearer token.
+{$SERVER_NAME} {
+	root * /app/public
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+	}
+
+	# Hashed credential read at startup; never commit real values.
+	# Caddy performs ACME/TLS before applying site-level authentication.
+	basic_auth {
+		{$PREPROD_BASIC_AUTH_USER} {$PREPROD_BASIC_AUTH_HASH}
+	}
+
+	php_server
+}

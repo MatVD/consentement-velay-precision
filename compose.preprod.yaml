@@ -1,5 +1,5 @@
-# Preproduction on the existing MatBlock VPS, behind the host's Nginx.
-# Never use compose.prod.yaml here: it binds 80/443 already used by Nginx.
+# Preproduction on a clean MatBlock VPS: FrankenPHP/Caddy terminates HTTPS
+# directly. Do not install Nginx or another public reverse proxy.
 # Launch with: docker compose --env-file /etc/velay-consentement/preprod.env -f compose.yaml -f compose.preprod.yaml ...
 name: velay-consentement-preprod
 services:
@@ -8,21 +8,24 @@ services:
       args:
         APP_BUILD_ENV: prod
     ports:
-      - "127.0.0.1:${PREPROD_HTTP_PORT:-8091}:80"
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
     environment:
       APP_ENV: prod
       APP_DEBUG: "0"
-      SERVER_NAME: ":80"
-      PUBLIC_BASE_URL: "https://consentement.matblock.com"
-      # No outbound customer email from preproduction.
+      SERVER_NAME: consentement.matblock.com
+      PUBLIC_BASE_URL: https://consentement.matblock.com
+      # All outgoing emails are discarded in preproduction.
       MAILER_DSN: "null://null"
       MAIL_FROM: "preprod-no-reply@example.invalid"
-      # Replace with the actual host/gateway IP seen by PHP before testing.
-      # Never set this to 0.0.0.0/0 or "private_ranges" without a security review.
-      SYMFONY_TRUSTED_PROXIES: "${PREPROD_TRUSTED_PROXIES:-127.0.0.1}"
+      # HTTPS is handled directly by Caddy, not a trusted proxy.
       SYMFONY_TRUSTED_HOSTS: "^consentement\\.matblock\\.com$"
       VELAY_RETENTION_PURGE_ENABLED: "0"
-    # App and DB remain on their own Compose project network.
+      PREPROD_BASIC_AUTH_USER: "${PREPROD_BASIC_AUTH_USER:?Define preproduction username}"
+      PREPROD_BASIC_AUTH_HASH: "${PREPROD_BASIC_AUTH_HASH:?Define bcrypt hash produced by Caddy}"
+    volumes:
+      - ./deploy/caddy/Caddyfile.preprod:/etc/frankenphp/Caddyfile:ro
   database:
-    # The base Compose file already publishes no PostgreSQL port.
+    # The base Compose service has no published database port.
     ports: []
